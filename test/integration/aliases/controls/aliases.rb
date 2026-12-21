@@ -1,6 +1,11 @@
 control 'aliases-db' do
-  # hash databases compile to .db, lmdb to .lmdb — pick whichever exists
-  aliases_db = %w(/etc/aliases.db /etc/aliases.lmdb).find { |f| file(f).exist? } || '/etc/aliases.db'
+  # A package-created hash database can coexist with the active LMDB map.
+  aliases_db = command('postconf -h alias_database').stdout.strip.start_with?('lmdb:') ? '/etc/aliases.lmdb' : '/etc/aliases.db'
+
+  describe command('postalias -q foo1 "$(postconf -h alias_database)"') do
+    its('exit_status') { should eq 0 }
+    its('stdout.strip') { should eq 'bar' }
+  end
 
   describe file aliases_db do
     it { should exist }
