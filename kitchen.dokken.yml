@@ -99,6 +99,8 @@ platforms:
   - name: ubuntu-22.04
     driver:
       image: dokken/ubuntu-22.04
+      intermediate_instructions:
+        - RUN /usr/bin/apt-get update
       pid_one_command: /bin/systemd
 
   - name: ubuntu-24.04
@@ -109,4 +111,6 @@ platforms:
   - name: ubuntu-26.04
     driver:
       image: dokken/ubuntu-26.04
+      intermediate_instructions:
+        - RUN /usr/bin/apt-get update
       pid_one_command: /usr/lib/systemd/systemd

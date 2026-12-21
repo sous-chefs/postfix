@@ -1,20 +1,8 @@
-recipient_canonical =
-  case os.family
-  when 'suse'
-    '/etc/postfix/recipient_canonical.lmdb'
-  when 'redhat'
-    if os.release.to_i >= 10
-      '/etc/postfix/recipient_canonical'
-    else
-      '/etc/postfix/recipient_canonical.db'
-    end
-  else
-    '/etc/postfix/recipient_canonical.db'
-  end
-
 control 'canonical' do
-  describe file recipient_canonical do
-    it { should be_file }
+  # Query the configured map instead of inferring a database format from the OS.
+  describe command('postmap -q john "$(postconf -h recipient_canonical_maps)"') do
+    its('exit_status') { should eq 0 }
+    its('stdout.strip') { should eq 'john@doe.com' }
   end
 
   describe file '/etc/postfix/main.cf' do
