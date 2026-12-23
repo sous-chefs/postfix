@@ -72,3 +72,22 @@ action :create do
     notifies :restart, "service[#{new_resource.service_name}]" if new_resource.restart_service
   end if compile && db_file
 end
+
+action :delete do
+  map_type = new_resource.type || new_resource.db_type || postfix_db_type
+  paths = [new_resource.path, postfix_map_db_file(new_resource.path, map_type)]
+  paths << "#{new_resource.path}.dir" if %w(dbm sdbm).include?(map_type)
+
+  service new_resource.service_name do
+    action :nothing
+  end
+
+  paths.compact.each do |path|
+    file path do
+      sensitive new_resource.sensitive
+      action :delete
+      notifies :reload, "service[#{new_resource.service_name}]" if new_resource.reload_service
+      notifies :restart, "service[#{new_resource.service_name}]" if new_resource.restart_service
+    end
+  end
+end

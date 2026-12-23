@@ -92,7 +92,22 @@ module PostfixCookbook
                                    end
     end
 
-    def postfix_default_main_settings(_conf_dir: postfix_path(:conf_dir), db_type: postfix_db_type)
+    def postfix_map_path(key, conf_dir)
+      postfix_setting(key.to_s) || ::File.join(conf_dir, ::File.basename(postfix_paths.fetch(key)))
+    end
+
+    def postfix_master_services(overrides)
+      services = postfix_default_master_settings
+      [postfix_setting('master', {}), overrides].compact.each do |config|
+        config.each do |name, options|
+          key = name.to_s
+          services[key] = services.fetch(key, {}).merge(options.transform_keys(&:to_s))
+        end
+      end
+      services
+    end
+
+    def postfix_default_main_settings(db_type: postfix_db_type, overrides: nil)
       hostname = (node['hostname'] || 'localhost').to_s.chomp('.')
       fqdn = (node['fqdn'] || hostname).to_s.chomp('.')
       domain = (node['domain'] || hostname).to_s.chomp('.')
@@ -103,7 +118,7 @@ module PostfixCookbook
         'myhostname' => fqdn,
         'mydomain' => domain,
         'myorigin' => '$myhostname',
-        'mydestination' => [fqdn, hostname, 'localhost.localdomain', 'localhost'].compact,
+        'mydestination' => [fqdn, hostname, 'localhost.localdomain', 'localhost'].compact.uniq,
         'smtpd_use_tls' => 'yes',
         'smtp_use_tls' => 'yes',
         'smtpd_tls_mandatory_protocols' => '!SSLv2,!SSLv3',
@@ -124,10 +139,19 @@ module PostfixCookbook
         settings['daemon_directory'] = '/usr/lib/postfix/bin'
       end
 
-      settings.merge(postfix_setting('main', {}).to_h)
+      [postfix_setting('main', {}), overrides].compact.each do |config|
+        config.each do |key, value|
+          settings[key.to_s] = case value
+                               when true then 'yes'
+                               when false then 'no'
+                               else value
+                               end
+        end
+      end
+      settings
     end
 
-    def postfix_derived_main_settings(settings, conf_dir:, db_type:, use_procmail:, use_alias_maps:, use_transport_maps:, use_virtual_aliases:, use_virtual_aliases_domains:, use_relay_restrictions_maps:)
+    def postfix_derived_main_settings(settings, master:, conf_dir:, db_type:, use_procmail:, use_alias_maps:, use_transport_maps:, use_virtual_aliases:, use_virtual_aliases_domains:, use_relay_restrictions_maps:)
       settings = settings.dup
       cafile = postfix_cafile(conf_dir)
 
@@ -149,12 +173,11 @@ module PostfixCookbook
       end
 
       settings['alias_maps'] ||= ["#{db_type}:#{postfix_path(:aliases_db)}"] if use_alias_maps
-      settings['transport_maps'] ||= ["#{db_type}:#{postfix_path(:transport_db)}"] if use_transport_maps
-      settings['virtual_alias_maps'] ||= ["#{postfix_setting('virtual_alias_db_type') || db_type}:#{postfix_path(:virtual_alias_db)}"] if use_virtual_aliases
-      settings['virtual_alias_domains'] ||= ["#{postfix_setting('virtual_alias_domains_db_type') || db_type}:#{postfix_path(:virtual_alias_domains_db)}"] if use_virtual_aliases_domains
-      settings['smtpd_relay_restrictions'] ||= "#{db_type}:#{postfix_path(:relay_restrictions_db)}, reject" if use_relay_restrictions_maps
+      settings['transport_maps'] ||= ["#{db_type}:#{postfix_map_path(:transport_db, conf_dir)}"] if use_transport_maps
+      settings['virtual_alias_maps'] ||= ["#{postfix_setting('virtual_alias_db_type') || db_type}:#{postfix_map_path(:virtual_alias_db, conf_dir)}"] if use_virtual_aliases
+      settings['virtual_alias_domains'] ||= ["#{postfix_setting('virtual_alias_domains_db_type') || db_type}:#{postfix_map_path(:virtual_alias_domains_db, conf_dir)}"] if use_virtual_aliases_domains
+      settings['smtpd_relay_restrictions'] ||= "#{db_type}:#{postfix_map_path(:relay_restrictions_db, conf_dir)}, reject" if use_relay_restrictions_maps
 
-      master = postfix_default_master_settings.merge(postfix_setting('master', {}).to_h)
       settings['maildrop_destination_recipient_limit'] ||= 1 if master.dig('maildrop', 'active')
       settings['cyrus_destination_recipient_limit'] ||= 1 if master.dig('cyrus', 'active')
 
