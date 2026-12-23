@@ -5,6 +5,13 @@ This file is used to list changes made in each version of the postfix cookbook.
 Standardise files with files in sous-chefs/repo-management
 Standardise files with files in sous-chefs/repo-management
 
+## [7.1.0](https://github.com/sous-chefs/postfix/compare/v7.0.4...v7.1.0) (2026-12-23)
+
+
+### Features
+
+* reconcile Postfix services and lookup maps ([#250](https://github.com/sous-chefs/postfix/issues/250)) ([7f4c457](https://github.com/sous-chefs/postfix/commit/7f4c457292900b3d09590c3e7d00ab7e9249c455))
+
 ## [7.0.4](https://github.com/sous-chefs/postfix/compare/v7.0.3...v7.0.4) (2026-12-21)
 
 
