@@ -4,5 +4,5 @@
 #
 
 <% @map.each do |key, value| -%>
-<%= key %><%= @separator %><%= value %>
+<%= key %><%= @separator %><%= value.is_a?(Array) ? value.join(', ') : value %>
 <% end unless @map.nil? -%>

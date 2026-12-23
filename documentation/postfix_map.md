@@ -17,3 +17,8 @@ postfix_map '/etc/postfix/access' do
   content('example.com' => 'OK')
 end
 ```
+
+Array values in the default map template render as comma-separated lists.
+Use `action :delete` to remove a retired source and its corresponding
+database files. Specify the same `type` used to generate them. Text maps
+remove only the source. Remove references from the configuration first.

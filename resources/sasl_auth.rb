@@ -30,6 +30,7 @@ action :create do
   directory ::File.dirname(password_file)
 
   postfix_map password_file do
+    service_name new_resource.service_name
     content(new_resource.sasl || postfix_setting('sasl', {}))
     template_source 'sasl_passwd.erb'
     sensitive true

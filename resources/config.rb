@@ -53,10 +53,11 @@ action :create do
   use_virtual_aliases_domains = resource_flag(:use_virtual_aliases_domains, false)
   use_relay_restrictions_maps = resource_flag(:use_relay_restrictions_maps, false)
 
-  main_settings = postfix_default_main_settings(_conf_dir: conf_dir, db_type: db_type)
-  main_settings.merge!(new_resource.main_settings) if new_resource.main_settings
+  master_settings = postfix_master_services(new_resource.master_settings)
+  main_settings = postfix_default_main_settings(overrides: new_resource.main_settings, db_type: db_type)
   main_settings = postfix_derived_main_settings(
     main_settings,
+    master: master_settings,
     conf_dir: conf_dir,
     db_type: db_type,
     use_procmail: use_procmail,
@@ -77,9 +78,6 @@ action :create do
     main_settings["#{map_name}_maps"] ||= "#{db_type}:#{conf_dir}/#{map_name}"
   end
 
-  master_settings = postfix_default_master_settings.merge(postfix_setting('master', {}).to_h)
-  master_settings.merge!(new_resource.master_settings) if new_resource.master_settings
-
   service new_resource.service_name do
     action :nothing
   end
@@ -91,33 +89,48 @@ action :create do
   end
 
   # Build the lookup tables first: a new smtpd reads main.cf as soon as it is written
-  postfix_map postfix_path(:transport_db) do
+  postfix_map postfix_map_path(:transport_db, conf_dir) do
+    owner new_resource.owner
+    group new_resource.group if new_resource.group
+    service_name new_resource.service_name
     content(new_resource.transports || postfix_setting('transports', {}))
     template_source 'maps.erb'
     type db_type
   end if use_transport_maps
 
-  postfix_map postfix_path(:access_db) do
+  postfix_map postfix_map_path(:access_db, conf_dir) do
+    owner new_resource.owner
+    group new_resource.group if new_resource.group
+    service_name new_resource.service_name
     content(new_resource.access || postfix_setting('access', {}))
     template_source 'maps.erb'
     type db_type
   end if use_access_maps
 
-  postfix_map postfix_path(:virtual_alias_db) do
+  postfix_map postfix_map_path(:virtual_alias_db, conf_dir) do
+    owner new_resource.owner
+    group new_resource.group if new_resource.group
+    service_name new_resource.service_name
     content(new_resource.virtual_aliases || postfix_setting('virtual_aliases', {}))
     template_source 'maps.erb'
     type(postfix_setting('virtual_alias_db_type') || db_type)
     restart_service true
   end if use_virtual_aliases
 
-  postfix_map postfix_path(:virtual_alias_domains_db) do
+  postfix_map postfix_map_path(:virtual_alias_domains_db, conf_dir) do
+    owner new_resource.owner
+    group new_resource.group if new_resource.group
+    service_name new_resource.service_name
     content(new_resource.virtual_aliases_domains || postfix_setting('virtual_aliases_domains', {}))
     template_source 'maps.erb'
     type(postfix_setting('virtual_alias_domains_db_type') || db_type)
     restart_service true
   end if use_virtual_aliases_domains
 
-  postfix_map postfix_path(:relay_restrictions_db) do
+  postfix_map postfix_map_path(:relay_restrictions_db, conf_dir) do
+    owner new_resource.owner
+    group new_resource.group if new_resource.group
+    service_name new_resource.service_name
     content(new_resource.relay_restrictions || postfix_setting('relay_restrictions', {}))
     template_source 'maps.erb'
     type db_type
@@ -127,6 +140,9 @@ action :create do
     next if content.nil? || content.empty?
 
     postfix_map "#{conf_dir}/#{map_name}" do
+      owner new_resource.owner
+      group new_resource.group if new_resource.group
+      service_name new_resource.service_name
       content content
       type db_type
       reload_service true
@@ -144,6 +160,9 @@ action :create do
 
     map_files.each do |path, content|
       postfix_map path do
+        owner new_resource.owner
+        group new_resource.group if new_resource.group
+        service_name new_resource.service_name
         content content
         type type
         postmap PostfixCookbook::Helpers::POSTMAP_DATABASE_TYPES.include?(type)
@@ -175,6 +194,9 @@ action :create do
 
   # newaliases reads alias_database from main.cf, so the aliases follow it
   postfix_map postfix_path(:aliases_db) do
+    owner new_resource.owner
+    group new_resource.group if new_resource.group
+    service_name new_resource.service_name
     content(new_resource.aliases || postfix_aliases)
     template_source 'aliases.erb'
     type db_type

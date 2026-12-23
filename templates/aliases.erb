@@ -3,8 +3,10 @@
 # Local modifications will be overwritten.
 #
 # See man 5 aliases for format
+<% unless @map.keys.any? { |key| key.to_s.casecmp?('postmaster') } -%>
 postmaster:    root
+<% end -%>
 
 <% @map.each do |name, value| %>
-<%= name.match?(/[\s#:@]/) ? "\"#{name}\"" : name %>: <%= [value].flatten.map{|x| x.include?("|") ? "\"#{x}\"" : x}.join(',') %>
+<%= name.to_s.match?(/[\s#:@]/) ? "\"#{name}\"" : name %>: <%= [value].flatten.map{|x| x.include?("|") ? "\"#{x}\"" : x}.join(',') %>
 <% end unless @map.nil? %>

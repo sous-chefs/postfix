@@ -9,6 +9,7 @@ provides :postfix
 unified_mode true
 use '_partial/_common'
 
+property :packages, Array, desired_state: false
 property :mail_type, String, desired_state: false
 property :main_settings, Hash, desired_state: false
 property :master_settings, Hash, desired_state: false
@@ -43,12 +44,12 @@ end
 action :create do
   use_procmail = resource_flag(:use_procmail, false)
   main_settings = postfix_default_main_settings(
-    _conf_dir: new_resource.conf_dir || postfix_path(:conf_dir),
+    overrides: new_resource.main_settings,
     db_type: new_resource.db_type || postfix_db_type
   )
-  main_settings.merge!(new_resource.main_settings) if new_resource.main_settings
 
   postfix_install new_resource.name do
+    packages new_resource.packages if new_resource.packages
     conf_dir new_resource.conf_dir if new_resource.conf_dir
     db_type new_resource.db_type if new_resource.db_type
     service_name new_resource.service_name
@@ -64,6 +65,8 @@ action :create do
   end if main_settings['smtp_sasl_auth_enable'] == 'yes'
 
   postfix_config new_resource.name do
+    owner new_resource.owner
+    group new_resource.group if new_resource.group
     conf_dir new_resource.conf_dir if new_resource.conf_dir
     db_type new_resource.db_type if new_resource.db_type
     service_name new_resource.service_name
@@ -89,5 +92,7 @@ action :create do
     recipient_canonical_map_entries new_resource.recipient_canonical_map_entries if new_resource.recipient_canonical_map_entries
   end
 
-  postfix_service new_resource.service_name
+  postfix_service new_resource.service_name do
+    service_name new_resource.service_name
+  end
 end
